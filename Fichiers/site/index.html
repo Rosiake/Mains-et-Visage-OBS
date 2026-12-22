@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mains & Visage – suivi en direct</title>
+<meta name="description" content="Suivi des mains, du visage, du regard et lecture labiale en direct avec ta webcam, directement dans le navigateur.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg: #08080d; --panel: #12121b; --line: #2a2a3b; --text: #ececf3; --muted: #9a9bb3; --accent: #8b5cf6; --accent2: #22d3ee; --on: #34d399; }
+  html, body { margin: 0; height: 100%; background: radial-gradient(1200px 600px at 70% -10%, #1b1430 0%, var(--bg) 60%); color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  #stage { position: absolute; inset: 108px 0 0 0; display: flex; align-items: center; justify-content: center; }
+  #welcome { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 3; }
+  #welcome .card { max-width: 760px; width: 100%; background: linear-gradient(180deg, rgba(25,22,40,.92), rgba(14,14,22,.92)); border: 1px solid var(--line); border-radius: 22px; padding: 34px 38px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+  #welcome h1 { margin: 0 0 6px; font-size: 34px; letter-spacing: -.5px; }
+  #welcome h1 span { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #welcome p.sub { margin: 0 0 22px; color: var(--muted); font-size: 16px; line-height: 1.5; }
+  #welcome .feats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-bottom: 24px; }
+  #welcome .feat { background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  #welcome .feat b { display: block; font-size: 15px; margin-bottom: 2px; }
+  #welcome .feat small { color: var(--muted); }
+  #welcome .go { font-size: 18px; padding: 14px 26px; border-radius: 14px; border: 0; background: linear-gradient(90deg, var(--accent), #6d28d9); color: #fff; font-weight: 700; box-shadow: 0 10px 30px rgba(139,92,246,.35); }
+  #welcome .go:hover { filter: brightness(1.1); background: linear-gradient(90deg, var(--accent), #6d28d9); }
+  #welcome .note { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  #wrap { position: relative; flex-shrink: 0; }
+  #view { position: absolute; inset: 0; transform: scaleX(-1); background: #000; }
+  #cornerLink { position: absolute; top: 14px; right: 16px; color: #fff; font: 700 22px system-ui, sans-serif; text-decoration: underline; text-shadow: 0 1px 4px #000, 0 0 2px #000; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #cornerLink.on { opacity: 1; pointer-events: auto; }
+  #view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  video { display: none; }
+  #gaze { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 4; }
+  #calib { position: fixed; inset: 0; z-index: 10; background: rgba(5,5,10,.92); display: none; }
+  #calib canvas { width: 100%; height: 100%; display: block; }
+  #calibMsg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; font-size: 18px; color: #cfd0e0; pointer-events: none; }
+  #lipPanel { position: fixed; left: 12px; bottom: 12px; width: 330px; z-index: 6; background: rgba(10,10,16,.82); border: 1px solid #3a3a4d; border-radius: 12px; padding: 12px; font-size: 14px; display: none; }
+  #lipPanel .row { display: flex; gap: 6px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+  #lipPanel input { flex: 1; min-width: 0; background: #15151f; color: #eaeaf0; border: 1px solid #3a3a4d; border-radius: 8px; padding: 7px 9px; font-size: 14px; }
+  #viseme { margin-left: auto; font-weight: 800; font-size: 20px; color: #ffe14d; }
+  #lipMeter { height: 6px; background: #22222e; border-radius: 3px; overflow: hidden; }
+  #lipMeter div { height: 100%; width: 0; background: #4ade80; transition: width .08s; }
+  #lipWords span { display: inline-flex; gap: 4px; align-items: center; background: #1e1e2a; border-radius: 6px; padding: 3px 7px; margin: 2px; }
+  #lipWords span b { cursor: pointer; color: #ff5d73; }
+  #lipText { min-height: 44px; font-size: 22px; font-weight: 700; color: #fff; background: #000; border-radius: 8px; padding: 8px; margin-top: 6px; word-wrap: break-word; }
+  #lipInfo { color: #b9bad0; min-height: 18px; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; z-index: 5; background: rgba(10,10,16,.82); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); padding: 10px 14px; }
+  #bar .top, #bar .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #bar .tools { gap: 8px 14px; }
+  #bar .grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 8px 4px 4px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.02); }
+  #bar .gl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 0 6px; }
+  #bar .grp button, #bar .grp .tag { font-size: 13px; padding: 6px 11px; }
+  #btnLive { background: rgba(239,68,68,.14); border-color: rgba(239,68,68,.5); }
+  /* ---- mode live : seulement l'image, en plein écran, pour la capture ---- */
+  body.live #bar { display: none; }
+  body.live #stage { align-items: center; overflow: hidden; }
+  body.live { background: #000; cursor: none; }
+  body.live.mouse { cursor: auto; }
+  body.live.clean #modeBadge, body.live.clean #handCursor { display: none !important; }
+  #liveCtl { position: fixed; top: 12px; right: 12px; z-index: 40; display: none; align-items: center; gap: 8px; background: rgba(10,10,16,.85); border: 1px solid var(--line); border-radius: 16px; padding: 8px 10px; font-weight: 700; }
+  body.live.mouse #liveCtl { display: flex; }
+  /* ---- source OBS (?obs) : uniquement le champ de la caméra, rien d'autre ---- */
+  body.obs { background: #000; cursor: none; }
+  body.obs #welcome, body.obs #liveCtl, body.obs #miniPlayer, body.obs.running #obsMsg { display: none !important; }
+  #obsMsg { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; text-align: center; padding: 40px; font-size: 28px; line-height: 1.5; color: #fff; background: #000; }
+  body.obs #obsMsg { display: flex; }
+  /* ---- scène stream (?obs&stream) : fond transparent, toi en petit en bas à gauche, les mains suivies sur tout l'écran ---- */
+  html.stream, body.stream, body.stream #view { background: transparent !important; }
+  body.stream #gl { left: auto; top: auto; right: var(--pipM, 24px); bottom: var(--pipM, 24px); width: var(--pipW, 26%); height: auto;
+    border-radius: 22px; border: 0; padding: 7px; box-sizing: border-box;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)) !important;
+    box-shadow: 0 0 24px rgba(139,92,246,.55), 0 12px 34px rgba(0,0,0,.6); }
+  /* lien Twitch sur le cadre de la caméra */
+  #pipTag { position: fixed; left: calc(var(--pipM, 24px) + 18px); bottom: calc(var(--pipM, 24px) + 16px); z-index: 5; display: none; pointer-events: none;
+    background: rgba(0,0,0,.62); color: #fff; font: 700 17px system-ui, sans-serif; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); }
+  body.stream #pipTag { display: block; }
+  /* chat du live, en bas à droite, transparent */
+  #chatBox { position: fixed; right: 24px; bottom: 24px; width: 430px; z-index: 5; display: none; flex-direction: column; gap: 6px; pointer-events: none;
+    font: 600 21px/1.3 "Segoe UI", system-ui, sans-serif; color: #fff; }
+  body.stream #chatBox { display: flex; }
+  #chatBox .cm { background: rgba(10,10,18,.42); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 6px 12px; word-wrap: break-word;
+    text-shadow: 0 1px 3px #000; transition: opacity .8s, transform .3s; animation: chatIn .3s ease-out; }
+  #chatBox .cm b { margin-right: 6px; }
+  #chatBox .cm.old { opacity: 0; transform: translateX(30px); }
+  @keyframes chatIn { from { opacity: 0; transform: translateX(30px); } }
+  #btnHelp { background: rgba(34,211,238,.12); border-color: rgba(34,211,238,.45); }
+  #helpBox { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(6,6,12,.8); padding: 16px; box-sizing: border-box; }
+  #helpBox .card { max-width: 720px; width: 100%; max-height: 100%; overflow-y: auto; background: #12101e; border: 1px solid var(--line); border-radius: 22px; padding: 24px 28px; box-sizing: border-box; position: relative; }
+  #helpBox h2 { margin: 0 0 6px; font-size: 24px; }
+  #helpBox h3 { margin: 18px 0 8px; font-size: 16px; color: var(--accent2); }
+  #helpBox ol { margin: 0; padding-left: 22px; line-height: 1.7; }
+  #helpBox table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  #helpBox td { padding: 7px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  #helpBox td:first-child { font-size: 22px; width: 44px; text-align: center; }
+  #helpBox td:nth-child(2) { font-weight: 700; white-space: nowrap; }
+  #helpBox .x { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; padding: 0; font-size: 20px; }
+  #welcome .steps { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; padding: 0; list-style: none; }
+  #welcome .steps li { flex: 1 1 180px; background: rgba(139,92,246,.12); border: 1px solid rgba(139,92,246,.4); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  #welcome .steps b { color: var(--accent2); margin-right: 4px; }
+  #bar .top { margin-bottom: 8px; }
+  #brand { font-weight: 800; font-size: 18px; margin-right: 10px; white-space: nowrap; }
+  #brand span { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .spacer { flex: 1; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 14px; cursor: pointer; transition: background .15s, border-color .15s; }
+  button:hover { background: #1c1c2a; }
+  button:disabled { opacity: .55; cursor: default; }
+  #btnStart { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  button.tg::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4b4b60; margin-right: 7px; vertical-align: 1px; }
+  button.tg.on { border-color: rgba(52,211,153,.55); background: rgba(52,211,153,.10); }
+  button.tg.on::before { background: var(--on); box-shadow: 0 0 8px var(--on); }
+  .tag { background: rgba(255,255,255,.04); border: 1px solid var(--line); padding: 6px 10px; border-radius: 999px; font-size: 13px; color: var(--muted); }
+  label.tag { display: flex; align-items: center; gap: 6px; }
+  #debug { font-variant-numeric: tabular-nums; }
+  /* ---- bibliothèque musicale : grandes cibles au centre, faciles à viser avec la main ---- */
+  #musicPanel { position: fixed; left: 50%; top: calc(var(--barH, 100px) + (100vh - var(--barH, 100px)) / 2); transform: translate(-50%, -50%); width: min(900px, 94vw); height: min(660px, calc(100vh - var(--barH, 100px) - 24px)); display: none; flex-direction: column; gap: 10px; background: rgba(12,10,22,.9); border: 1px solid var(--line); border-radius: 24px; padding: 14px 16px; z-index: 7; box-shadow: 0 30px 80px rgba(0,0,0,.55); box-sizing: border-box; }
+  #musicPanel .mhead { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 21px; }
+  #musicPanel .mhint { font-size: 13px; font-weight: 400; color: var(--muted); line-height: 1.35; }
+  #musicPanel .mhead .x { margin-left: auto; flex-shrink: 0; width: 64px; height: 64px; padding: 0; font-size: 26px; border-radius: 18px; }
+  #musicPanel .msrc { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  #musicPanel .msrc button { font-size: 13px; padding: 6px 12px; }
+  #trackList { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); grid-auto-rows: 84px; gap: 10px; padding: 4px; align-content: start; overscroll-behavior: contain; scrollbar-width: thin; }
+  .trk { display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; border-radius: 18px; padding: 8px 12px; font-size: 16px; line-height: 1.25; background: rgba(255,255,255,.05); }
+  .trk .ico { flex: 0 0 58px; height: 58px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 19px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  .trk .nm { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+  .trk.playing { border-color: var(--accent); background: rgba(139,92,246,.28); }
+  .trk.playing .ico { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(.88); } }
+  .hand.hover { outline: 4px solid var(--accent2); outline-offset: 2px; background-color: rgba(34,211,238,.18); }
+  #nowPlaying { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 20px; }
+  #mProgress { position: relative; height: 26px; border-radius: 13px; background: #22222e; overflow: hidden; cursor: pointer; }
+  #mProgress div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  #mProgress span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
+  #musicPanel .mctl { display: flex; gap: 10px; }
+  #musicPanel .mctl button { flex: 1; height: 74px; font-size: 28px; padding: 0; border-radius: 20px; }
+  #musicPanel .mctl #mPlay { flex: 1.6; background: rgba(139,92,246,.35); border-color: var(--accent); }
+  /* mini-lecteur : toujours là quand la musique est activée */
+  #miniPlayer { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: none; align-items: center; gap: 8px; background: rgba(12,10,22,.9); border: 1px solid var(--line); border-radius: 20px; padding: 8px; z-index: 6; max-width: calc(100vw - 16px); box-sizing: border-box; }
+  #miniPlayer button { width: 62px; height: 62px; padding: 0; font-size: 26px; border-radius: 16px; flex-shrink: 0; }
+  #miniPlayer #miniOpen { background: rgba(139,92,246,.35); border-color: var(--accent); }
+  #miniTxt { min-width: 0; width: 360px; padding: 0 6px; }
+  #miniTitle { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #miniHelp { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  #miniProg { height: 4px; background: #22222e; border-radius: 2px; overflow: hidden; margin-top: 6px; }
+  #miniProg div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  #musicToast { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(.9); background: rgba(10,10,18,.88); border: 1px solid var(--line); border-radius: 22px; padding: 16px 28px; font-size: 30px; font-weight: 800; z-index: 21; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; white-space: nowrap; }
+  #musicToast.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #musicToast.long { white-space: normal; width: min(760px, 86vw); font-size: 22px; text-align: center; line-height: 1.35; }
+  /* ---- bascule OBS : réglages ---- */
+  #obsPanel { position: fixed; right: 12px; top: calc(var(--barH, 100px) + 10px); width: 330px; z-index: 9; background: rgba(10,10,16,.92); border: 1px solid #3a3a4d; border-radius: 14px; padding: 12px 14px; font-size: 14px; display: none; box-sizing: border-box; max-width: calc(100vw - 24px); }
+  #obsPanel .row { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+  #obsPanel .row .x { margin-left: auto; width: 34px; height: 34px; padding: 0; }
+  #obsPanel .hint { color: var(--muted); font-size: 13px; line-height: 1.4; margin-bottom: 8px; }
+  #obsPanel label { display: block; color: #cfd0e0; font-size: 13px; margin: 8px 0; }
+  #obsPanel input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; background: #15151f; color: #eaeaf0; border: 1px solid #3a3a4d; border-radius: 8px; padding: 7px 9px; font-size: 14px; }
+  #obsStatus { color: #b9bad0; min-height: 18px; line-height: 1.4; margin-top: 6px; }
+  body.live #obsPanel { display: none !important; }
+  #handCursor { position: fixed; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.5), 0 0 18px rgba(34,211,238,.6); pointer-events: none; z-index: 20; display: none; transition: transform .08s;
+    background: conic-gradient(var(--accent2) calc(var(--p, 0) * 360deg), rgba(255,255,255,.12) 0); }
+  #handCursor.pinch { transform: scale(.6); background: var(--accent2); }
+  #handCursor.drag { transform: scale(.75); background: #ffb347; border-color: #ffb347; }
+  /* ---- gestes : menu des modes et indicateur ---- */
+  #modeMenu { position: fixed; inset: 0; z-index: 8; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(6,6,12,.82); padding: 16px; box-sizing: border-box; }
+  #modeMenu .mmTitle { font-size: 28px; font-weight: 800; }
+  #modeMenu .mmHint { color: var(--muted); font-size: 15px; text-align: center; }
+  #mmCards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+  .mcard { width: 210px; height: 210px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: rgba(255,255,255,.06); border: 2px solid var(--line); }
+  .mcard .mi { font-size: 64px; line-height: 1; }
+  .mcard b { font-size: 22px; }
+  .mcard small { color: var(--muted); font-size: 13px; text-align: center; }
+  .mcard.cur { border-color: var(--on); }
+  .mcard.sel { border-color: var(--accent); background: rgba(139,92,246,.28); transform: scale(1.06); }
+  #modeBadge { position: fixed; left: 10px; top: calc(var(--barH, 100px) + 10px); z-index: 6; display: none; align-items: center; gap: 10px; background: rgba(12,10,22,.8); border: 1px solid var(--line); border-radius: 16px; padding: 6px 12px 6px 6px; pointer-events: none; }
+  body.running #modeBadge { display: flex; }
+  #modeBadge div { display: flex; flex-direction: column; }
+  #modeBadge small { color: var(--muted); font-size: 12px; }
+  #mbGest { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; background: rgba(255,255,255,.06); }
+  #mbGest.holding { background: conic-gradient(var(--accent2) calc(var(--p, 0) * 360deg), rgba(255,255,255,.08) 0); }
+  /* ---- dessin ---- */
+  #drawCv { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 3; display: none; touch-action: none; }
+  #drawBar { position: fixed; left: 50%; top: calc(var(--barH, 100px) + 10px); transform: translateX(-50%); z-index: 7; display: none; gap: 8px; align-items: center; background: rgba(12,10,22,.9); border: 1px solid var(--line); border-radius: 20px; padding: 8px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 16px); box-sizing: border-box; }
+  #drawBar .pcol { width: 52px; height: 52px; border-radius: 50%; padding: 0; border: 3px solid rgba(255,255,255,.25); }
+  #drawBar .pcol.sel { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
+  #drawBar .dbtn { width: 58px; height: 52px; border-radius: 16px; padding: 0; font-size: 24px; }
+  /* ---- téléphone ---- */
+  @media (max-width: 760px), (max-height: 520px) {
+    #bar { padding: 8px 8px 6px; }
+    #bar .top { margin-bottom: 6px; }
+    #brand { font-size: 16px; }
+    #debug, #hold { display: none !important; }
+    #bar .tools { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    #bar .tools > * { flex-shrink: 0; }
+    #bar .grp { flex-wrap: nowrap; }
+    #bar .gl { display: none; }
+    button { padding: 9px 13px; }
+    #stage { inset: 96px 0 0 0; align-items: flex-start; }
+    #welcome { align-items: flex-start; overflow-y: auto; padding: 12px; }
+    #welcome .card { padding: 22px 18px; border-radius: 18px; }
+    #welcome h1 { font-size: 26px; }
+    #welcome .feats { grid-template-columns: 1fr 1fr; }
+    #lipPanel { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 45vh; overflow-y: auto; }
+    #musicPanel { left: 6px; right: 6px; top: auto; bottom: 6px; transform: none; width: auto; height: calc(100vh - var(--barH, 96px) - 12px); padding: 10px; border-radius: 18px; }
+    #musicPanel .mhint { display: none; }
+    #trackList { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); grid-auto-rows: 70px; gap: 8px; }
+    .trk { font-size: 14px; gap: 8px; padding: 6px 8px; }
+    .trk .ico { flex-basis: 44px; height: 44px; font-size: 15px; }
+    #miniPlayer { bottom: auto; top: calc(var(--barH, 96px) + 6px); }
+    #miniTxt { width: auto; flex: 1; }
+    #miniHelp { display: none; }
+    #miniPlayer button { width: 50px; height: 50px; font-size: 22px; }
+    #btnGaze, #btnCalib { display: none !important; }
+    #modeBadge { top: auto; bottom: 8px; }
+    .mcard { width: 140px; height: 150px; border-radius: 20px; }
+    .mcard .mi { font-size: 44px; }
+    .mcard b { font-size: 18px; }
+    #modeMenu .mmTitle { font-size: 22px; }
+    #drawBar .pcol { width: 38px; height: 38px; }
+    #drawBar .dbtn { width: 44px; height: 40px; font-size: 20px; }
+    #drawBar { top: auto; bottom: 68px; gap: 5px; padding: 6px; }
+  }
+  @media (max-height: 520px) {
+    #musicPanel .mctl button { height: 46px; font-size: 20px; }
+    #musicPanel .mhead .x { width: 44px; height: 44px; }
+    #musicPanel .mhead { font-size: 17px; }
+    #mProgress { height: 18px; }
+  }
+</style>
+</head>
+<body>
+<div id="bar">
+  <div class="top">
+    <div id="brand">✋ <span>Mains & Visage</span></div>
+    <button id="btnStart">▶ Démarrer la caméra</button>
+    <span class="spacer"></span>
+    <span id="status" class="tag">Prêt.</span>
+    <span id="debug" class="tag">Visage : en attente</span>
+    <span id="hold" class="tag" style="display:none"></span>
+    <button id="btnLive" title="Plein écran propre, pour capturer et diffuser en live (touche F)">📺 Plein écran (live)</button>
+    <button id="btnHelp">❔ Aide</button>
+  </div>
+  <div class="tools">
+    <div class="grp"><span class="gl">Modes</span>
+      <button id="btnMusic" class="tg">🎵 Musique : non</button>
+      <button id="btnPiano" class="tg">🎹 Piano : non</button>
+      <button id="btnDraw" class="tg">🎨 Dessin : non</button>
+      <button id="btnEffects" class="tg">🪄 Filtres : non</button>
+    </div>
+    <div class="grp"><span class="gl">Mains et corps</span>
+      <button id="btnTrail" class="tg">✨ Traînées des doigts : non</button>
+      <button id="btnBody" class="tg">🧍 Corps entier : non</button>
+      <button id="btnLink" class="tg">🔗 Lien Twitch : non</button>
+    </div>
+    <div class="grp"><span class="gl">Visage</span>
+      <button id="btnFx" class="tg">👀 Gros yeux : non</button>
+      <button id="btnTest">Essayer les gros yeux</button>
+      <label class="tag" id="sensBox" style="display:none">Sensibilité de la langue <input id="sens" type="range" min="1" max="10" value="5"></label>
+      <button id="btnBlur" class="tg">🙈 Cacher le visage : non</button>
+      <button id="btnGaze" class="tg">🎯 Suivi du regard : non</button>
+      <button id="btnCalib" style="display:none">Réétalonner le regard</button>
+      <button id="btnLip" class="tg">👄 Lecture labiale : non</button>
+    </div>
+    <div class="grp"><span class="gl">Image</span>
+      <button id="btnDecor" class="tg">🏞 Arrière-plan : aucun</button>
+      <button id="btnVideo" class="tg">📷 Image de la caméra : oui</button>
+      <button id="btnFlip" style="display:none">🔄 Changer de caméra</button>
+    </div>
+    <div class="grp"><span class="gl">Live</span>
+      <button id="btnObs" class="tg" title="Main tenue 1 s en haut à droite : caméra en plein écran dans OBS, et retour">🎬 Bascule OBS : non</button>
+    </div>
+  </div>
+</div>
+<div id="stage">
+<div id="welcome"><div class="card">
+  <h1>Ton miroir <span>interactif</span></h1>
+  <p class="sub">Ta webcam suit tes mains, ton corps et ton visage en direct, dans ton navigateur.</p>
+  <ol class="steps">
+    <li><b>1</b>Clique sur « Démarrer la caméra »</li>
+    <li><b>2</b>Montre ta main : un squelette suit tes doigts</li>
+    <li><b>3</b>Lève 1 à 5 doigts et tiens 2 s sans bouger pour choisir un mode</li>
+  </ol>
+  <div class="feats">
+    <div class="feat"><b>✋ Mains et corps</b><small>squelette des doigts, bonhomme bâton</small></div>
+    <div class="feat"><b>🎹 Piano</b><small>joue avec le bout des doigts</small></div>
+    <div class="feat"><b>👀 Gros yeux</b><small>tire la langue : tes yeux grossissent</small></div>
+    <div class="feat"><b>🎯 Regard</b><small>un point suit où tu regardes</small></div>
+    <div class="feat"><b>👄 Lèvres</b><small>formes de la bouche et mots appris</small></div>
+    <div class="feat"><b>🎬 OBS</b><small>change de scène avec la main</small></div>
+    <div class="feat"><b>🎵 Musique</b><small>ta bibliothèque, pilotée avec la main</small></div>
+    <div class="feat"><b>🎨 Dessin</b><small>dessine dans l'air avec l'index tendu</small></div>
+    <div class="feat"><b>🪄 Filtres</b><small>puzzle, visage caché, arrière-plans</small></div>
+    <div class="feat"><b>🖐 Gestes</b><small>1 à 5 doigts tenus 2 s pour choisir le mode qui t'écoute</small></div>
+  </div>
+  <button class="go" id="btnGo">▶ Démarrer la caméra</button>
+  <div class="note">L'image de ta caméra reste dans ton navigateur : rien n'est envoyé sur internet.<br>
+  Seule exception, si tu l'actives : l'apprentissage de mots par le micro, qui passe par la reconnaissance vocale de Chrome.<br>
+  Fonctionne mieux dans Chrome, avec de la lumière face à toi.</div>
+</div></div>
+<div id="wrap"><div id="view"><canvas id="gl"></canvas><canvas id="out"></canvas></div><a id="cornerLink" href="#" target="_blank" rel="noopener"></a>
+</div></div>
+<div id="musicPanel">
+  <div class="mhead">🎵 Bibliothèque
+    <div class="mhint">🤏 Pince = choisir &nbsp;·&nbsp; 🤏 pince et glisse = défiler<br>✊ = pause &nbsp;·&nbsp; 1 à 5 doigts tenus = changer de mode</div>
+    <button class="x hand dwell" id="mClose" title="Fermer">✕</button></div>
+  <div class="msrc">
+    <button id="mDir">📁 Choisir un dossier</button>
+    <button id="mFiles">🎶 Choisir des fichiers</button>
+    <span id="mCount" class="mhint"></span>
+    <input id="mFileInput" type="file" accept="audio/*" multiple style="display:none">
+  </div>
+  <div id="trackList"></div>
+  <div id="nowPlaying">Aucun morceau</div>
+  <div id="mProgress" class="hand"><div></div><span></span></div>
+  <div class="mctl">
+    <button class="hand dwell" id="mPrev" title="Précédent">⏮</button>
+    <button class="hand dwell" id="mPlay" title="Lecture / pause">⏯</button>
+    <button class="hand dwell" id="mNext" title="Suivant">⏭</button>
+    <button class="hand dwell" id="mVolDown" title="Moins fort">🔉</button>
+    <button class="hand dwell" id="mVolUp" title="Plus fort">🔊</button>
+  </div>
+</div>
+<div id="miniPlayer">
+  <button class="hand dwell" id="miniOpen" title="Ouvrir la bibliothèque">🎵</button>
+  <div id="miniTxt"><div id="miniTitle">Aucun morceau</div>
+    <div id="miniHelp"></div>
+    <div id="miniProg"><div></div></div></div>
+  <button class="hand dwell" id="miniPrev" title="Précédent">⏮</button>
+  <button class="hand dwell" id="miniPlay" title="Lecture / pause">⏯</button>
+  <button class="hand dwell" id="miniNext" title="Suivant">⏭</button>
+</div>
+<div id="modeMenu"><div class="mmTitle">🧭 Choisis un mode</div>
+  <div class="mmHint">👋 balaie pour choisir · 👌 tiens pour valider · ou 🤏 pince une carte</div>
+  <div id="mmCards"></div></div>
+<div id="modeBadge"><span id="mbGest"></span><div><b id="mbMode">🚫 Aucun mode</b><small id="mbHelp">1 à 5 doigts tenus 2 s = changer de mode</small></div></div>
+<canvas id="drawCv"></canvas>
+<div id="drawBar"><span id="drawCols"></span>
+  <button class="dbtn hand dwell" id="drawUndo" title="Annuler le dernier trait">↶</button>
+  <button class="dbtn hand dwell" id="drawClear" title="Tout effacer">🗑</button>
+  <button class="dbtn hand dwell" id="drawSave" title="Enregistrer l'image">💾</button></div>
+<div id="helpBox"><div class="card">
+  <button class="x" id="helpClose" title="Fermer">✕</button>
+  <h2>❔ Comment ça marche</h2>
+  <ol>
+    <li>Clique sur <b>Démarrer la caméra</b> et autorise la caméra.</li>
+    <li>Montre ta main : un squelette coloré suit tes doigts.</li>
+    <li>Lève <b>1 à 5 doigts de la main droite</b> et tiens 2 secondes sans bouger : 1 🎵 Musique · 2 🎹 Piano · 3 🎨 Dessin · 4 🪄 Filtres · 5 🚫 Aucun.</li>
+    <li>Un seul mode écoute tes gestes à la fois. Il est affiché en haut à gauche.</li>
+  </ol>
+  <h3>Les gestes</h3>
+  <table>
+    <tr><td>🖐</td><td>1 à 5 doigts tenus 2 s</td><td>1 Musique · 2 Piano · 3 Dessin · 4 Filtres · 5 Aucun</td></tr>
+    <tr><td>✊</td><td>Poing tenu</td><td>action principale du mode : pause (Musique), tout effacer (Dessin), cacher le visage (Filtres)</td></tr>
+    <tr><td>👋</td><td>Balayer la main</td><td>suivant / précédent : morceau, couleur, arrière-plan, carte du menu</td></tr>
+    <tr><td>🤏</td><td>Pincer</td><td>cliquer, faire défiler, régler le volume</td></tr>
+    <tr><td>☝</td><td>Index tendu</td><td>dessiner (mode Dessin) ; main ouverte = lever le crayon</td></tr>
+    <tr><td>👌</td><td>OK tenu</td><td>valider dans le menu ; sur ton œil 3 secondes = puzzle (mode Filtres)</td></tr>
+  </table>
+  <h3>Les modes</h3>
+  <table>
+    <tr><td>🎵</td><td>Musique</td><td>ta bibliothèque, pilotée à la main ; elle continue en fond dans les autres modes</td></tr>
+    <tr><td>🎹</td><td>Piano</td><td>joue avec le bout des doigts</td></tr>
+    <tr><td>🎨</td><td>Dessin</td><td>dessine dans l'air, enregistre l'image avec 💾</td></tr>
+    <tr><td>🪄</td><td>Filtres</td><td>puzzle, visage caché (flou télé ou barre noire), arrière-plans</td></tr>
+  </table>
+  <h3>Diffuser en live</h3>
+  <p style="margin:0;line-height:1.6">Clique sur <b>📺 Plein écran (live)</b> ou appuie sur <b>F</b> : il ne reste que ta caméra et tes effets, sur tout l'écran, prêts à être capturés (par exemple dans OBS avec « Capture d'écran » ou « Capture de fenêtre »). Bouge la souris pour voir les boutons du mode live ; <b>Échap</b> pour sortir.</p>
+  <h3>🎬 Bascule OBS (caméra en plein écran)</h3>
+  <ol>
+    <li>Dans OBS, crée une scène <b>Caméra plein écran</b> et ajoutes-y ta source caméra avec « Ajouter → Source <b>existante</b> » (la même, pas une copie), en grand.</li>
+    <li>Si la caméra est une source navigateur (adresse avec <b>?obs</b>) : dans ses propriétés, <b>Permissions de la page → Accès avancé à OBS</b>, et décoche « Arrêter la source quand elle n’est pas visible ». C’est tout.</li>
+    <li>Sinon (site ouvert dans Chrome) : dans OBS, <b>Outils → Paramètres du serveur WebSocket</b>, active-le, puis clique ici sur <b>🎬 Bascule OBS</b> et tape le mot de passe.</li>
+    <li>Tiens ta main <b>1 seconde en haut à droite</b> : un cercle se remplit, OBS passe en plein écran. Pareil pour revenir à ta scène de jeu.</li>
+  </ol>
+  <p style="color:var(--muted);font-size:13px;margin-top:16px">Tout se fait aussi à la souris ou au doigt avec les boutons du haut. L'image de ta caméra reste dans ton navigateur.</p>
+</div></div>
+<div id="liveCtl"><span>📺 Mode live</span>
+  <button id="btnLiveFill" class="tg">Caméra sur tout l'écran : oui</button>
+  <button id="btnLiveHud" class="tg">Indications à l'écran : oui</button>
+  <button id="btnLiveExit">✕ Quitter (Échap)</button></div>
+<div id="obsMsg"></div>
+<div id="obsPanel">
+  <div class="row"><b>🎬 Bascule OBS</b><button class="x" id="obsClose" title="Fermer">✕</button></div>
+  <div class="hint">Main tenue 1 s en haut à droite = scène plein écran. Encore une fois = retour à la scène d’avant.</div>
+  <label>Nom de la scène plein écran<input id="obsPlein" autocomplete="off"></label>
+  <label>Mot de passe du serveur WebSocket d’OBS<input id="obsMdp" type="password" autocomplete="off" placeholder="vide s’il n’y en a pas"></label>
+  <label>Port<input id="obsPort" inputmode="numeric" autocomplete="off"></label>
+  <div class="row"><button id="obsTest">🔌 Tester la connexion</button></div>
+  <div id="obsStatus"></div>
+</div>
+<div id="musicToast"></div>
+<div id="handCursor"></div>
+<canvas id="gaze"></canvas>
+<div id="lipPanel">
+  <div class="row"><b>Lecture labiale</b><span id="viseme">–</span></div>
+  <div id="lipMeter"><div></div></div>
+  <div class="row" style="display:none"><button id="lipModel" disabled>🧠 Modèle français : recherche…</button></div>
+  <div id="lipModelInfo" style="display:none;color:#b9bad0;font-size:13px"></div>
+  <div class="row"><button id="lipAuto">🎤 Apprendre tout seul : non</button><span id="lipScore"></span></div>
+  <div class="row"><input id="lipWord" placeholder="ou apprends un mot à la main"><button id="lipLearn">Apprendre</button></div>
+  <div id="lipInfo">Apprends-moi des mots : chacun s'articule 3 fois, sans son.</div>
+  <div id="lipWords"></div>
+  <div id="lipText"></div>
+  <div class="row"><button id="lipClear">Effacer le texte</button><button id="lipReset">Oublier tous les mots</button></div>
+</div>
+<div id="calib"><canvas id="calibCv"></canvas><div id="calibMsg"></div></div>
+<video id="cam" playsinline muted></video>
+
+<script src="./app1.js?v=unesource1217"></script>
+<script src="./app2.js?v=unesource1217"></script>
+<script src="./app3.js?v=unesource1217"></script>
+
+</body>
+</html>

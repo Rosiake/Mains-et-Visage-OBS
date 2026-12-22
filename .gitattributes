@@ -1,0 +1,3 @@
+# garde les fichiers tels quels ; les .bat ont besoin des fins de ligne Windows
+* -text
+*.bat text eol=crlf
