@@ -586,7 +586,7 @@ function saveDrawing() {
 }
 
 /* =========================================================
-   Bascule OBS : main tenue 1 s dans le coin en haut à droite → scène « Caméra plein écran » ;
+   Bascule OBS : main tenue 1 s dans le coin en haut à droite → scène « Mains & Visage - Plein écran » ;
    main remise 1 s dans le coin → retour à la scène d'avant (ton jeu).
    - dans OBS (source navigateur) : API de la source, il faut « Permissions de la page : Accès avancé à OBS »
    - dans Chrome : serveur WebSocket d'OBS (Outils → Paramètres du serveur WebSocket)
@@ -597,8 +597,8 @@ const swQ = new URLSearchParams(location.search);
 const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const swCfg = {
-  plein: swQ.get('plein') || lsGet('obsPlein') || 'Caméra plein écran',
-  retour: swQ.get('retour') || '',
+  plein: swQ.get('plein') || lsGet('obsPlein') || 'Mains & Visage - Plein écran',
+  retour: swQ.get('retour') || (window.obsstudio ? 'Mains & Visage - Stream' : ''),
   port: swQ.get('port') || lsGet('obsPort') || '4455',
   mdp: swQ.get('mdp') || lsGet('obsMdp') || '',
 };
@@ -681,6 +681,8 @@ async function swToggle() {
     const d = await obsDriver();
     const cur = await d.current(), names = await d.scenes();
     if (!names.includes(swCfg.plein)) throw new Error(`il n’y a pas de scène « ${swCfg.plein} » dans OBS`);
+    // dans OBS, le geste n'agit que depuis les deux scènes du pack : jamais depuis une autre scène
+    if (window.obsstudio && cur !== swCfg.plein && cur !== swCfg.retour) return;
     let target;
     if (cur === swCfg.plein) {
       target = [swCfg.retour, swBack].find(n => n && n !== swCfg.plein && names.includes(n)) || names.find(n => n !== swCfg.plein);
@@ -974,7 +976,7 @@ $('btnObs').onclick = () => {
   if (on) swStatus(window.obsstudio ? 'Dans OBS : la source navigateur pilote les scènes.' : 'Clique sur « Tester la connexion ».');
 };
 $('obsTest').onclick = async () => {
-  swCfg.plein = $('obsPlein').value.trim() || 'Caméra plein écran';
+  swCfg.plein = $('obsPlein').value.trim() || 'Mains & Visage - Plein écran';
   swCfg.port = $('obsPort').value.trim() || '4455';
   swCfg.mdp = $('obsMdp').value;
   lsSet('obsPlein', swCfg.plein); lsSet('obsPort', swCfg.port); lsSet('obsMdp', swCfg.mdp);
