@@ -17,7 +17,7 @@ INSTALLATION (une seule fois)
   3. Dans OBS : Outils > Scripts > +, et choisis « 2_Mains_et_Visage.lua ».
   4. Mets ton pseudo Twitch si tu veux afficher ton chat, puis clique sur
      « Créer mes scènes / appliquer les réglages ».
-  5. Dans la scène « Stream caméra main », ajoute ta capture de jeu et place-la
+  5. Dans la scène « Mains & Visage - Stream », ajoute ta capture de jeu et place-la
      SOUS la caméra dans la liste des sources.
 
 ENSUITE
@@ -40,17 +40,28 @@ ESSAYER SANS OBS
   Lance « 1_Lancer_OBS.bat », puis ouvre http://127.0.0.1:8777/ dans Chrome.
   Ferme cette page avant de revenir à OBS si la webcam est déjà prise.
 
+CE QUE LE PACK CHANGE DANS TON OBS
+  - Il ajoute deux scènes et une source, qui commencent toutes par « Mains & Visage ».
+  - Il ne modifie ni tes scènes, ni tes sources, ni tes réglages (vidéo, son, stream).
+  - Si un de ces noms est déjà pris, il s'arrête et te prévient sans rien changer.
+  - « 1_Lancer_OBS.bat » autorise la webcam pour toutes les sources Navigateur d'OBS,
+    jusqu'à ce que tu fermes OBS. Ouvre OBS normalement pour revenir comme avant.
+  - Pour tout enlever : supprime les deux scènes et retire le script dans
+    Outils > Scripts, puis supprime le dossier du pack.
+
 SI ÇA NE MARCHE PAS
   - Caméra absente : ferme tout ce qui utilise la webcam (Discord, Chrome...),
     ferme OBS, puis relance « 1_Lancer_OBS.bat ».
   - « Extrais tout le dossier » : tu as lancé le fichier depuis l'intérieur du .zip.
-  - La main ne change pas de scène : garde les noms « Stream caméra main » et
-    « Caméra plein écran ». Dans les propriétés de la source, « Permissions de la
+  - La main ne change pas de scène : le geste ne marche que depuis les deux scènes
+    du pack. Garde les noms « Mains & Visage - Stream » et
+    « Mains & Visage - Plein écran ». Dans les propriétés de la source, « Permissions de la
     page » doit être sur « Accès avancé à OBS ».
   - Un message du script : Outils > Scripts > Journal du script.
 
 VIE PRIVÉE
   L'image de ta webcam est analysée sur ton PC et n'est envoyée nulle part par ce pack.
+  La webcam reste allumée tant qu'OBS est ouvert avec la source du pack.
   Internet sert à charger le module de suivi (MediaPipe) et le chat Twitch.
   L'apprentissage de mots au micro, si tu l'actives, utilise la reconnaissance vocale
   du navigateur.
