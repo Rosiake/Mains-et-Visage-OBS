@@ -1,0 +1,56 @@
+﻿MAINS & VISAGE POUR OBS (Windows)
+=================================
+Ta webcam suit tes mains : change de scène, pilote ta musique, joue du piano
+ou dessine en live, sans toucher ton clavier.
+
+IL TE FAUT
+  - OBS Studio (https://obsproject.com)
+  - Python 3 (https://www.python.org/downloads/) : coche « Add python.exe to PATH »
+  - une webcam et une connexion internet
+
+INSTALLATION (une seule fois)
+  1. Clic droit sur le .zip > Extraire tout. Choisis un chemin sans accent,
+     par exemple C:\Mains_et_Visage_OBS
+  2. Ferme OBS, puis double-clique sur « 1_Lancer_OBS.bat ».
+     Si Windows affiche un avertissement : c'est un fichier téléchargé et non signé.
+     Tu peux l'ouvrir avec le Bloc-notes pour voir ce qu'il fait.
+  3. Dans OBS : Outils > Scripts > +, et choisis « 2_Mains_et_Visage.lua ».
+  4. Mets ton pseudo Twitch si tu veux afficher ton chat, puis clique sur
+     « Créer mes scènes / appliquer les réglages ».
+  5. Dans la scène « Stream caméra main », ajoute ta capture de jeu et place-la
+     SOUS la caméra dans la liste des sources.
+
+ENSUITE
+  Ouvre toujours OBS avec « 1_Lancer_OBS.bat ». Sinon la caméra ne marche pas.
+
+LES GESTES
+  - Main tenue 1 seconde en haut à droite : caméra en plein écran, et retour au jeu
+  - 1 à 5 doigts de la main droite tenus 2 secondes :
+      1 Musique   2 Piano   3 Dessin   4 Filtres   5 Aucun
+  - Poing tenu : pause (Musique), tout effacer (Dessin), cacher le visage (Filtres)
+  - Balayer la main : suivant / précédent
+  - Pincer : cliquer, faire défiler, régler le volume
+  - Index tendu : dessiner ; main ouverte : lever le crayon
+
+TA MUSIQUE
+  Mets tes fichiers dans le dossier « Musique », puis actualise la source dans OBS.
+  En live, utilise des musiques que tu as le droit de diffuser.
+
+ESSAYER SANS OBS
+  Lance « 1_Lancer_OBS.bat », puis ouvre http://127.0.0.1:8777/ dans Chrome.
+  Ferme cette page avant de revenir à OBS si la webcam est déjà prise.
+
+SI ÇA NE MARCHE PAS
+  - Caméra absente : ferme tout ce qui utilise la webcam (Discord, Chrome...),
+    ferme OBS, puis relance « 1_Lancer_OBS.bat ».
+  - « Extrais tout le dossier » : tu as lancé le fichier depuis l'intérieur du .zip.
+  - La main ne change pas de scène : garde les noms « Stream caméra main » et
+    « Caméra plein écran ». Dans les propriétés de la source, « Permissions de la
+    page » doit être sur « Accès avancé à OBS ».
+  - Un message du script : Outils > Scripts > Journal du script.
+
+VIE PRIVÉE
+  L'image de ta webcam est analysée sur ton PC et n'est envoyée nulle part par ce pack.
+  Internet sert à charger le module de suivi (MediaPipe) et le chat Twitch.
+  L'apprentissage de mots au micro, si tu l'actives, utilise la reconnaissance vocale
+  du navigateur.
